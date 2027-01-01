@@ -443,4 +443,16 @@ export class BaseService {
       recipientIds: userIds,
     });
   }
+
+  /** Throws if `ownerId` has a share allowlist that does not include all of `targetIds`. */
+  protected async requireShareAllowed(ownerId: string, targetIds: string[]): Promise<void> {
+    if (targetIds.length === 0) {
+      return;
+    }
+
+    const disallowed = await this.userRepository.getDisallowedTargets(ownerId, targetIds);
+    if (disallowed.length > 0) {
+      throw new BadRequestException('You are not allowed to share with one or more of these users');
+    }
+  }
 }

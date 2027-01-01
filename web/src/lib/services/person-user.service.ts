@@ -4,7 +4,7 @@ import PersonBulkShareModal from '#lib/modals/PersonBulkShareModal.svelte';
 import { executeMutation } from '#lib/queries/client.ts';
 import { getClusterGroupUsersQuery } from '#lib/queries/cluster-group.query.ts';
 import { removeUsersFromPeopleMutation, upsertPeopleUsersMutation } from '#lib/queries/person.query.ts';
-import { PersonUserRole, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
+import { PersonUserRole, getMyShareAllowlist, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
 import { mdiAccountMultipleOutline, mdiClose, mdiPlus, mdiShareOutline } from '@mdi/js';
 import { type MessageFormatter } from 'svelte-i18n';
@@ -33,13 +33,19 @@ export const getPersonUsersActions = (
     icon: mdiPlus,
     color: 'primary',
     $if: () => clusterGroupUsers.some(({ id }) => !excludedUserIds.includes(id)),
-    onAction: () =>
-      modalManager.show(AddUsersModal, {
+    onAction: async () => {
+      // an active share allowlist hides everyone outside of it
+      const { allowedUsers } = await getMyShareAllowlist();
+      const allowed = new Set(allowedUsers.map(({ id }) => id));
+      const disallowed = allowed.size > 0 ? clusterGroupUsers.filter(({ id }) => !allowed.has(id)) : [];
+
+      await modalManager.show(AddUsersModal, {
         emptyMessage: $t('person_share_no_users'),
-        excludedUserIds,
+        excludedUserIds: [...excludedUserIds, ...disallowed.map(({ id }) => id)],
         usersQuery: () => getClusterGroupUsersQuery(authManager.user.clusterGroupId),
         onAddUsers: (users: UserResponseDto[]) => handleSharePersonWithUsers(person, users),
-      }),
+      });
+    },
   };
 
   return { AddUsers };

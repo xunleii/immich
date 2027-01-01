@@ -968,6 +968,8 @@ export class PersonService extends BaseService {
       }
     }
 
+    await this.requireShareAllowed(auth.user.id, dto.sharedWithIds);
+
     const sharedById = auth.user.id;
 
     let shares: { sharedById: string; sharedWithId: string }[];
