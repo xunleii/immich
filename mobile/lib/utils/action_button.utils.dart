@@ -33,7 +33,6 @@ class ActionButtonContext {
   final BaseAsset asset;
   final bool isOwner;
   final bool isArchived;
-  final bool isTrashEnabled;
   final bool isInLockedView;
   final bool isStacked;
   final RemoteAlbum? currentAlbum;
@@ -47,7 +46,6 @@ class ActionButtonContext {
     required this.asset,
     required this.isOwner,
     required this.isArchived,
-    required this.isTrashEnabled,
     required this.isStacked,
     required this.isInLockedView,
     required this.currentAlbum,
@@ -154,7 +152,6 @@ enum ActionButtonType {
       ActionButtonType.openInfo => true,
       ActionButtonType.viewInTimeline =>
         context.timelineOrigin != TimelineOrigin.main &&
-            context.timelineOrigin != TimelineOrigin.deepLink &&
             context.timelineOrigin != TimelineOrigin.trash &&
             context.timelineOrigin != TimelineOrigin.lockedFolder &&
             context.timelineOrigin != TimelineOrigin.archive &&

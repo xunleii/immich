@@ -1,6 +1,6 @@
-import { createZodDto } from 'nestjs-zod';
-import { UserResponseSchema } from 'src/dtos/user.dto';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { UserResponseSchema } from 'src/dtos/user.dto.js';
 
 export const ClusterGroupAdminAddMemberSchema = z
   .object({
