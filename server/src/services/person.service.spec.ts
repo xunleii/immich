@@ -53,6 +53,7 @@ describe(PersonService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(PersonService));
+    mocks.user.getDisallowedTargets.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -2005,6 +2006,23 @@ describe(PersonService.name, () => {
   });
 
   describe('upsertPeopleUsers', () => {
+    it('should reject sharing with a user outside the share allowlist', async () => {
+      const auth = AuthFactory.create();
+      const sharedWith = UserFactory.create();
+      mocks.user.get.mockResolvedValue(UserFactory.create({ id: auth.user.id }));
+      mocks.clusterGroup.getUsers.mockResolvedValue([sharedWith]);
+      mocks.user.getDisallowedTargets.mockResolvedValue([sharedWith.id]);
+
+      await expect(
+        sut.upsertPeopleUsers(auth, {
+          type: PeopleUsersUpsertType.Everyone,
+          sharedWithIds: [sharedWith.id],
+          role: PersonUserRole.Read,
+        }),
+      ).rejects.toThrow('not allowed to share');
+      expect(mocks.personUser.createAllForOwner).not.toHaveBeenCalled();
+    });
+
     it('should reject sharing a person with yourself', async () => {
       const auth = AuthFactory.create();
 

@@ -420,3 +420,28 @@ set
 where
   "user"."deletedAt" is null
   and "user"."id" = $2::uuid
+
+-- UserRepository.getDisallowedTargets
+select
+  "allowedUserId"
+from
+  "user_share_allowlist"
+where
+  "ownerId" = $1::uuid
+
+-- UserRepository.getShareAllowlist
+select
+  "user_share_allowlist"."allowedUserId",
+  "user_share_allowlist"."createdAt",
+  "id",
+  "name",
+  "email",
+  "avatarColor",
+  "profileImagePath",
+  "profileChangedAt"
+from
+  "user_share_allowlist"
+  inner join "user" on "user"."id" = "user_share_allowlist"."allowedUserId"
+where
+  "user_share_allowlist"."ownerId" = $1::uuid
+  and "user"."deletedAt" is null

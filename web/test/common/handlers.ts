@@ -120,6 +120,9 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     getUserStatisticsAdmin: () => ({ json: { images: 0, videos: 0, total: 0 } }),
     getUserSessionsAdmin: () => ({ json: [] }),
+    getUserShareAllowlistAdmin: () => ({ json: { allowedUsers: [] } }),
+    getUserClusterGroupMembersAdmin: () => ({ json: { members: [] } }),
+    getMyShareAllowlist: () => ({ json: { allowedUsers: [] } }),
     getAllLibraries: () => ({ json: data.libraryList() }),
     getLibrary: ({ params }) => {
       const library = data.getLibrary(params.id);

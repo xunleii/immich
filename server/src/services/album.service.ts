@@ -410,22 +410,4 @@ export class AlbumService extends BaseService {
     const [metadata] = await this.albumRepository.getMetadataForIds([album.id]);
     return { ...mapAlbum(album, { auth }), ...mapAlbumMetadata(metadata) };
   }
-
-  /**
-   * Throws if `ownerId` has an active share allowlist that doesn't
-   * include one or more of `targetIds`. No-op when `targetIds` is empty,
-   * or when the owner has no allowlist configured (default: unrestricted).
-   * See the `user_share_allowlist` table / admin API for how the
-   * allowlist is set.
-   */
-  private async requireShareAllowed(ownerId: string, targetIds: string[]): Promise<void> {
-    if (targetIds.length === 0) {
-      return;
-    }
-
-    const disallowed = await this.userRepository.getDisallowedTargets(ownerId, targetIds);
-    if (disallowed.length > 0) {
-      throw new BadRequestException('You are not allowed to share with one or more of these users');
-    }
-  }
 }

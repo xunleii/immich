@@ -57,11 +57,11 @@ export class UserService extends BaseService {
   }
 
   /**
-   * The current account's own share allowlist. An empty `allowedUsers`
-   * means the allowlist is inactive (sharing is unrestricted). Used by
-   * the web client to pre-filter the "share with" user picker so a
-   * restricted user only sees the people they may actually share with.
-   */
+  The current account's own share allowlist. An empty `allowedUsers`
+  means the allowlist is inactive (sharing is unrestricted). Used by
+  the web client to pre-filter the "share with" user picker so a
+  restricted user only sees the people they may actually share with.
+  */
   async getMyShareAllowlist(auth: AuthDto): Promise<UserShareAllowlistResponseDto> {
     const allowlist = await this.userRepository.getShareAllowlist(auth.user.id);
     return { allowedUsers: allowlist.map((user) => mapUser(user)) };
