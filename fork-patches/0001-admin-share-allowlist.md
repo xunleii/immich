@@ -7,7 +7,7 @@ partage : dès qu'au moins une entrée existe pour un compte, celui-ci ne
 peut plus partager qu'avec les utilisateurs listés. Un compte sans
 entrée reste illimité (comportement stock Immich, inchangé).
 
-Côté UX : le sélecteur "partager l'album avec…" (`AlbumAddUsersModal`)
+Côté UX : le sélecteur "partager l'album avec…" (`AddUsersModal`)
 est pré-filtré via `GET /users/me/share-allowlist` — un compte
 restreint ne voit que les utilisateurs autorisés au lieu de se prendre
 un `BadRequestException` au moment de valider. Allowlist vide =
@@ -26,7 +26,7 @@ sélecteur inchangé (tous les utilisateurs).
 | Tests | `server/src/services/album.service.spec.ts`, `server/src/services/user.service.spec.ts` (`describe('getMyShareAllowlist')`) | Peut nécessiter un ajustement mineur si upstream modifie les fixtures `AlbumFactory`/`UserFactory` |
 | **Généré — ne jamais résoudre à la main** | `open-api/immich-openapi-specs.json`, `packages/sdk/src/fetch-client.ts` | **Toujours régénérer**, voir commandes ci-dessous. Ne JAMAIS merger ces fichiers manuellement même en cas de conflit trivial |
 | i18n | `i18n/en.json` (clés `admin.share_allowlist*`, `admin.add_allowed_share_user`, `errors.unable_to_update_share_allowlist`) | Fichier trié automatiquement, conflits rares et résolubles en gardant les deux blocs puis en relançant `prettier --write` |
-| Web | `web/src/lib/modals/ShareAllowlistAddModal.svelte` (nouveau), `web/src/lib/modals/AlbumAddUsersModal.svelte` (filtre le sélecteur via `getMyShareAllowlist`), `web/src/routes/admin/users/[id]/+layout.svelte`, `+layout.ts` | `+layout.svelte` est un fichier à fort trafic upstream — insertion additive (un bloc `AdminCard` autonome), donc conflit probable mais résolution simple. `AlbumAddUsersModal.svelte` : upstream le modifie parfois — le patch ne change que l'`onMount`, réappliquer le `Promise.all` + filtre |
+| Web | `web/src/lib/modals/ShareAllowlistAddModal.svelte` (nouveau), `web/src/lib/modals/AddUsersModal.svelte` (filtre le sélecteur via `getMyShareAllowlist`), `web/src/routes/admin/users/[id]/+layout.svelte`, `+layout.ts` | `+layout.svelte` est un fichier à fort trafic upstream — insertion additive (un bloc `AdminCard` autonome), donc conflit probable mais résolution simple. `AddUsersModal.svelte` : upstream le modifie parfois — le patch ne change que l'`onMount`, réappliquer le `Promise.all` + filtre |
 
 ## Commandes de régénération obligatoires après application/rebase
 
@@ -102,5 +102,22 @@ Permissions réutilisées : `AdminUserRead` / `AdminUserUpdate` pour l'API admin
   **identique** à l'entrée `/users/me/share-allowlist` ajoutée
 - `oazapfts` → `fetch-client.ts` régénéré, `getMyShareAllowlist` identique
 - `web` : `tsc --noEmit` OK, `svelte-check` 0/0, `eslint` sur
-  `AlbumAddUsersModal.svelte` propre
+  `AddUsersModal.svelte` propre
 - Pas de migration / changement de schéma → aucun risque de drift
+
+## Adaptations pour upstream v4.0.1
+
+Faites dans le commit de merge : le `.patch` reste celui d'origine et ne
+s'applique plus tel quel sur v4.
+
+- Imports ESM (`.js` côté serveur, `#lib/...` côté web).
+- Le modal d'ajout est devenu générique (`AddUsersModal`) : le filtrage
+  est fait dans `web/src/lib/services/album.service.ts`, qui passe
+  `getMyShareAllowlistUsersQuery` quand une allowlist est active.
+- Page admin : données chargées par TanStack Query
+  (`user-admin.query.ts`, `query-keys.ts`), plus par `+layout.ts`.
+- Migration ajoutée à `server/src/schema/migrations/ORDER`.
+- **Non couvert** : le partage de personnes (nouveau en v4,
+  `person.service.ts`) n'est pas restreint par l'allowlist.
+- Le build de `native/crates/native_core_node` exige les headers libvips
+  et glib.

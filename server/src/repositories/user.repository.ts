@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { ExpressionBuilder, Insertable, Kysely, sql, Updateable } from 'kysely';
+import { sql, type ExpressionBuilder, type Insertable, type Kysely, type Updateable } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { DateTime } from 'luxon';
 import { InjectKysely } from 'nestjs-kysely';
-import { columns } from 'src/database';
-import { DummyValue, GenerateSql } from 'src/decorators';
-import { AssetType, AssetVisibility, UserStatus } from 'src/enum';
-import { DB } from 'src/schema';
-import { UserTable } from 'src/schema/tables/user.table';
-import { UserMetadata, UserMetadataItem } from 'src/types';
-import { asUuid } from 'src/utils/database';
+import { columns } from 'src/database.js';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AssetType, AssetVisibility, UserStatus } from 'src/enum.js';
+import { DB } from 'src/schema/index.js';
+import { UserTable } from 'src/schema/tables/user.table.js';
+import type { UserMetadata, UserMetadataItem } from 'src/types.js';
+import { asUuid } from 'src/utils/database.js';
 
 export interface UserListFilter {
   id?: string;
@@ -74,6 +74,18 @@ export class UserRepository {
       .where('user.isAdmin', '=', true)
       .where('user.deletedAt', 'is', null)
       .executeTakeFirst();
+  }
+
+  @GenerateSql()
+  async getAdminIds() {
+    const admins = await this.db
+      .selectFrom('user')
+      .select('user.id')
+      .where('user.isAdmin', '=', true)
+      .where('user.deletedAt', 'is', null)
+      .execute();
+
+    return admins.map(({ id }) => id);
   }
 
   @GenerateSql()
@@ -312,12 +324,19 @@ export class UserRepository {
       .updateTable('user')
       .set({
         quotaUsageInBytes: (eb) =>
-          eb
-            .selectFrom('asset')
-            .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
-            .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_exif.fileSizeInByte'), eb.lit(0)).as('usage'))
-            .where('asset.libraryId', 'is', null)
-            .where('asset.ownerId', '=', eb.ref('user.id')),
+          eb(
+            eb
+              .selectFrom('asset')
+              .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+              .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_exif.fileSizeInByte'), eb.lit(0)).as('usage'))
+              .where('asset.libraryId', 'is', null)
+              .where('asset.ownerId', '=', eb.ref('user.id')),
+            '+',
+            eb
+              .selectFrom('asset_upload')
+              .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('asset_upload.size'), eb.lit(0)).as('usage'))
+              .where('asset_upload.ownerId', '=', eb.ref('user.id')),
+          ).$notNull(),
         updatedAt: new Date(),
       })
       .where('user.deletedAt', 'is', null)
@@ -329,13 +348,13 @@ export class UserRepository {
   // --- user share allowlist (admin-managed, opt-in per user) ---
 
   /**
-   * Returns true when `ownerId` is allowed to share with `targetId`.
-   *
-   * If `ownerId` has no rows in `user_share_allowlist`, the allowlist is
-   * not active for them and sharing is unrestricted (default behavior).
-   * As soon as they have at least one row, they may ONLY share with the
-   * users in that list.
-   */
+  Returns true when `ownerId` is allowed to share with `targetId`.
+
+  If `ownerId` has no rows in `user_share_allowlist`, the allowlist is
+  not active for them and sharing is unrestricted (default behavior).
+  As soon as they have at least one row, they may ONLY share with the
+  users in that list.
+  */
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
   async isShareAllowed(ownerId: string, targetId: string): Promise<boolean> {
     if (ownerId === targetId) {
@@ -357,10 +376,10 @@ export class UserRepository {
   }
 
   /**
-   * Filters `targetIds` down to the ones `ownerId` is NOT allowed to share
-   * with, given their allowlist (if any). Empty array means every target
-   * is allowed (either the allowlist is inactive, or all targets are on it).
-   */
+  Filters `targetIds` down to the ones `ownerId` is NOT allowed to share
+  with, given their allowlist (if any). Empty array means every target
+  is allowed (either the allowlist is inactive, or all targets are on it).
+  */
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
   async getDisallowedTargets(ownerId: string, targetIds: string[]): Promise<string[]> {
     if (targetIds.length === 0) {
@@ -394,11 +413,11 @@ export class UserRepository {
   }
 
   /**
-   * Replaces the full allowlist for `ownerId`. Passing an empty array
-   * disables the allowlist entirely for this user (reverts to
-   * unrestricted sharing) - it does NOT mean "allow nobody". Called from
-   * the admin API only.
-   */
+  Replaces the full allowlist for `ownerId`. Passing an empty array
+  disables the allowlist entirely for this user (reverts to
+  unrestricted sharing) - it does NOT mean "allow nobody". Called from
+  the admin API only.
+  */
   async setShareAllowlist(ownerId: string, allowedUserIds: string[], createdBy: string): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       await trx.deleteFrom('user_share_allowlist').where('ownerId', '=', asUuid(ownerId)).execute();
